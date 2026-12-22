@@ -42,7 +42,8 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [activeBar, setActiveBar] = useState(-1);
   const synths = useRef(null);
-  const loop = useRef(null);\n  const stepRef = useRef(0);
+  const loop = useRef(null);
+  const stepRef = useRef(0);
   const [soundReady, setSoundReady] = useState(false);
 
   const song = PRESETS[preset];
