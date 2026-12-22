@@ -97,11 +97,9 @@ export default function App() {
       compressor.connect(limiter);
       synths.current = {
         keys: new Tone.PolySynth(Tone.Synth, { maxPolyphony: 6, oscillator: { type: "sine" }, envelope: { attack: 0.06, decay: 0.2, sustain: 0.22, release: 0.3 } }).connect(compressor),
-        bass: new Tone.MonoSynth({ oscillator: { type: "triangle" }, filter: { Q: 0.7, type: "lowpass", rolloff: -12 }, envelope: { attack: 0.06, decay: 0.18, sustain: 0.18, release: 0.18 } }).connect(compressor),
         compressor, limiter
       };
       synths.current.keys.volume.value = -14;
-      synths.current.bass.volume.value = -16;
     }
     await Tone.start();
     setSoundReady(true);
@@ -117,7 +115,6 @@ export default function App() {
     loop.current = null;
     if (synths.current) {
       synths.current.keys.releaseAll();
-      synths.current.bass.triggerRelease();
     }
     setPlaying(false);
     setActiveBar(-1);
@@ -149,14 +146,10 @@ export default function App() {
       const beat = step % 8;
       const item = bars[bar];
       const rootMidi = midi(item.root, 3);
-      const bassMidi = midi(item.bass, 2);
       if (beat === 0) {
         const chordMidi = chordIntervals(item.quality).map(interval => rootMidi + interval);
         synths.current.keys.triggerAttackRelease(chordMidi.map(note => Tone.Frequency(note, "midi").toNote()), "1m", time, 0.38);
         Tone.Draw.schedule(() => setActiveBar(bar), time);
-      }
-      if (beat === 0 || beat === 4) {
-        synths.current.bass.triggerAttackRelease(Tone.Frequency(bassMidi, "midi").toNote(), "8n", time, 0.7);
       }
     }, "8n").start(0);
     Tone.Transport.start();
@@ -187,7 +180,7 @@ export default function App() {
       </div>
       <div className="transport">
         <button className="play-button" onClick={playing ? stop : play}>{playing ? "Ⅱ  STOP" : "▶  PLAY"}</button>
-        <span className="transport-note">{soundReady ? "音声エンジン準備完了" : "再生ボタンで音声を有効化"} · ドラムなし検証版</span>
+        <span className="transport-note">{soundReady ? "音声エンジン準備完了" : "再生ボタンで音声を有効化"} · コード音のみ検証版</span>
         <span className="transport-status">{playing ? "● PLAYING" : "○ READY"}</span>
       </div>
     </section>
