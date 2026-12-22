@@ -94,19 +94,14 @@ export default function App() {
       context.updateInterval = 0.05;
       const compressor = new Tone.Compressor({ threshold: -24, ratio: 4, attack: 0.02, release: 0.2 });
       const limiter = new Tone.Limiter(-6).toDestination();
-      const hatFilter = new Tone.Filter(6500, "highpass").connect(compressor);
       compressor.connect(limiter);
       synths.current = {
         keys: new Tone.PolySynth(Tone.Synth, { maxPolyphony: 6, oscillator: { type: "sine" }, envelope: { attack: 0.06, decay: 0.2, sustain: 0.22, release: 0.3 } }).connect(compressor),
         bass: new Tone.MonoSynth({ oscillator: { type: "triangle" }, filter: { Q: 0.7, type: "lowpass", rolloff: -12 }, envelope: { attack: 0.06, decay: 0.18, sustain: 0.18, release: 0.18 } }).connect(compressor),
-        kick: new Tone.MembraneSynth({ pitchDecay: 0.04, octaves: 3, envelope: { attack: 0.01, decay: 0.16, sustain: 0 } }).connect(compressor),
-        hat: new Tone.NoiseSynth({ noise: { type: "white" }, envelope: { attack: 0.002, decay: 0.025, sustain: 0, release: 0.01 } }).connect(hatFilter),
-        compressor, limiter, hatFilter
+        compressor, limiter
       };
       synths.current.keys.volume.value = -14;
       synths.current.bass.volume.value = -16;
-      synths.current.kick.volume.value = -15;
-      synths.current.hat.volume.value = -32;
     }
     await Tone.start();
     setSoundReady(true);
@@ -162,10 +157,6 @@ export default function App() {
       }
       if (beat === 0 || beat === 4) {
         synths.current.bass.triggerAttackRelease(Tone.Frequency(bassMidi, "midi").toNote(), "8n", time, 0.7);
-        synths.current.kick.triggerAttackRelease("C1", "8n", time, beat === 0 ? 0.55 : 0.32);
-      }
-      if (beat === 2 || beat === 6) {
-        synths.current.hat.triggerAttackRelease("16n", time, 0.18);
       }
     }, "8n").start(0);
     Tone.Transport.start();
@@ -196,7 +187,7 @@ export default function App() {
       </div>
       <div className="transport">
         <button className="play-button" onClick={playing ? stop : play}>{playing ? "Ⅱ  STOP" : "▶  PLAY"}</button>
-        <span className="transport-note">{soundReady ? "音声エンジン準備完了" : "再生ボタンで音声を有効化"}</span>
+        <span className="transport-note">{soundReady ? "音声エンジン準備完了" : "再生ボタンで音声を有効化"} · ドラムなし検証版</span>
         <span className="transport-status">{playing ? "● PLAYING" : "○ READY"}</span>
       </div>
     </section>
