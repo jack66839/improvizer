@@ -7,13 +7,15 @@ const NOTE_NAMES = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
 const PRESETS = {
   spain: {
     title: "Spain", artist: "Chick Corea", style: "Latin Fusion",
-    note: "練習用リハーモナイズ。原曲の完全な採譜ではありません。",
-    chords: ["Dm9", "G13", "Cmaj9", "A7alt", "Dm9", "G13", "Em7", "A7alt"]
+    section: "A form · 24 bars · common concert changes",
+    note: "一般的な24小節のAフォーム進行。演奏・譜面の版によって差があります。冒頭テーマの採譜ではありません。",
+    chords: ["Gmaj7#11", "Gmaj7#11", "Gmaj7#11", "Gmaj7#11", "F#7b13", "F#7b13", "F#7b13", "F#7b13", "Em7", "Em7", "A7", "A7", "Dmaj7", "Dmaj7", "Gmaj7#11", "Gmaj7#11", "C#7alt", "C#7alt", "F#7b13", "F#7b13", "Bm7", "Bm7", "B7", "B7"]
   },
   lovely: {
     title: "Isn't She Lovely", artist: "Stevie Wonder", style: "Soul / Jazz Pop",
-    note: "練習用の簡略進行。原曲の完全な採譜ではありません。",
-    chords: ["Emaj7", "C#m7", "F#m7", "B13", "Emaj7", "C#m7", "F#m7", "B13"]
+    section: "A section · 8-bar practice cycle",
+    note: "EメジャーのAセクションを基にした8小節練習サイクル。原曲全体のフォームではありません。",
+    chords: ["C#m7(9)", "F#7(9,13)", "F#m7/B", "E", "C#m7(9)", "F#7(9,13)", "F#m7/B", "E"]
   }
 };
 const SEMITONES = { C:0, Db:1, D:2, Eb:3, E:4, F:5, Gb:6, G:7, Ab:8, A:9, Bb:10, B:11 };
@@ -26,17 +28,26 @@ const parseChord = (symbol, shift) => {
 const DEGREE_NAMES = ["1", "b2", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7"];
 const midi = (note, octave) => Tone.Frequency(note + octave).toMidi();
 const chordIntervals = (quality) => {
-  if (quality.includes("alt")) return [0, 4, 6, 10];
-  if (quality.startsWith("m") && !quality.startsWith("maj")) return [0, 3, 7, 10];
-  if (quality.includes("maj")) return [0, 4, 7, 11];
+  if (quality.includes("alt")) return [0, 4, 6, 10, 13];
+  if (quality.includes("maj")) return quality.includes("#11") ? [0, 4, 7, 11, 18] : [0, 4, 7, 11];
   if (quality.includes("dim")) return [0, 3, 6, 9];
+  if (quality.startsWith("m") || quality.includes("m7")) return quality.includes("9") ? [0, 3, 7, 10, 14] : [0, 3, 7, 10];
+  if (quality.includes("7")) {
+    const intervals = [0, 4, 7, 10];
+    if (quality.includes("b13")) intervals.push(20);
+    if (quality.includes("#11")) intervals.push(18);
+    if (quality.includes("9")) intervals.push(14);
+    if (quality.includes("13") && !quality.includes("b13")) intervals.push(21);
+    if (quality.includes("b9")) intervals.push(13);
+    return [...new Set(intervals)];
+  }
   if (quality.includes("sus")) return [0, 5, 7, 10];
-  return [0, 4, 7, 10];
+  return [0, 4, 7];
 };
 
 export default function App() {
   const [preset, setPreset] = useState("spain");
-  const [key, setKey] = useState("D");
+  const [key, setKey] = useState("B");
   const [bpm, setBpm] = useState(112);
   const [showDegrees, setShowDegrees] = useState(true);
   const [playing, setPlaying] = useState(false);
@@ -47,7 +58,7 @@ export default function App() {
   const [soundReady, setSoundReady] = useState(false);
 
   const song = PRESETS[preset];
-  const shift = ((ROOTS[key] - ROOTS[preset === "spain" ? "D" : "E"]) + 12) % 12;
+  const shift = ((ROOTS[key] - ROOTS[preset === "spain" ? "B" : "E"]) + 12) % 12;
   const bars = useMemo(() => song.chords.map((chord, i) => {
     const parsed = parseChord(chord, shift);
     const degree = DEGREE_NAMES[(SEMITONES[parsed.root] - ROOTS[key] + 12) % 12];
@@ -149,13 +160,13 @@ export default function App() {
       <div><div className="eyebrow left">NOW PRACTICING</div><h2>{song.title}</h2><p>{song.artist} <span>·</span> {song.style}</p></div>
       <div className="song-key"><small>KEY</small><strong>{key}</strong></div>
     </section>
-    <div className="notice">ⓘ {song.note}</div>
+    <div className="notice">ⓘ {song.section} — {song.note}</div>
 
     <section className="chord-grid" aria-label="Chord progression">
       {bars.map((bar) => <article className={`chord-card ${activeBar === bar.index ? "active" : ""}`} key={bar.index}>
         <div className="bar-label">BAR {String(bar.index + 1).padStart(2,"0")} <span>✧</span></div>
         <div className="chord-name">{bar.root}<small>{bar.quality}</small></div>
-        {showDegrees && <div className="degree">♢ {bar.degree}{bar.quality.includes("m") ? "m" : ""}</div>}
+        {showDegrees && <div className="degree">♢ {bar.degree}{bar.quality.startsWith("m") && !bar.quality.startsWith("maj") ? "m" : ""}</div>}
         <div className="card-bottom"><span>♡</span><span>4 BEATS</span></div>
       </article>)}
     </section>
