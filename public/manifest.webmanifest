@@ -1,0 +1,13 @@
+{
+  "id": "/improvizer/",
+  "name": "improvizer",
+  "short_name": "improvizer",
+  "description": "A sweet, dark practice room for jazz and fusion improvisation.",
+  "start_url": "/improvizer/",
+  "scope": "/improvizer/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#170d1b",
+  "theme_color": "#170d1b",
+  "icons": [{ "src": "/improvizer/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
