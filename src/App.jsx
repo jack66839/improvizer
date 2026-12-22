@@ -25,6 +25,14 @@ const parseChord = (symbol, shift) => {
 };
 const DEGREE_NAMES = ["1", "b2", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7"];
 const midi = (note, octave) => Tone.Frequency(note + octave).toMidi();
+const chordIntervals = (quality) => {
+  if (quality.includes("alt")) return [0, 4, 6, 10];
+  if (quality.startsWith("m") && !quality.startsWith("maj")) return [0, 3, 7, 10];
+  if (quality.includes("maj")) return [0, 4, 7, 11];
+  if (quality.includes("dim")) return [0, 3, 6, 9];
+  if (quality.includes("sus")) return [0, 5, 7, 10];
+  return [0, 4, 7, 10];
+};
 
 export default function App() {
   const [preset, setPreset] = useState("spain");
@@ -34,7 +42,7 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [activeBar, setActiveBar] = useState(-1);
   const synths = useRef(null);
-  const loop = useRef(null);
+  const loop = useRef(null);\n  const stepRef = useRef(0);
   const [soundReady, setSoundReady] = useState(false);
 
   const song = PRESETS[preset];
@@ -82,19 +90,28 @@ export default function App() {
     await ensureAudio();
     stop();
     Tone.Transport.bpm.value = bpm;
-    const beatSeconds = 60 / bpm;
-    const swing = preset === "lovely" ? 0.08 : 0;
+    Tone.Transport.swing = preset === "lovely" ? 0.12 : 0;
+    Tone.Transport.swingSubdivision = "8n";
+    stepRef.current = 0;
     loop.current = new Tone.Loop((time) => {
-      const bar = Math.floor(Tone.Transport.seconds / (beatSeconds * 4)) % bars.length;
+      const step = stepRef.current++;
+      const bar = Math.floor(step / 8) % bars.length;
+      const beat = step % 8;
       const item = bars[bar];
       const rootMidi = midi(item.root, 3);
-      const chordMidi = [0, 4, 7, 10].map(interval => rootMidi + interval);
-      synths.current.keys.triggerAttackRelease(chordMidi.map(note => Tone.Frequency(note, "midi").toNote()), "2n", time, 0.48);
-      synths.current.bass.triggerAttackRelease(Tone.Frequency(rootMidi - 12, "midi").toNote(), "2n", time, 0.7);
-      synths.current.kick.triggerAttackRelease("C1", "8n", time, 0.55);
-      synths.current.hat.triggerAttackRelease("16n", time + beatSeconds * (0.5 + swing), 0.18);
-      setActiveBar(bar);
-    }, "1m").start(0);
+      if (beat === 0) {
+        const chordMidi = chordIntervals(item.quality).map(interval => rootMidi + interval);
+        synths.current.keys.triggerAttackRelease(chordMidi.map(note => Tone.Frequency(note, "midi").toNote()), "2n", time, 0.48);
+        setActiveBar(bar);
+      }
+      if (beat === 0 || beat === 4) {
+        synths.current.bass.triggerAttackRelease(Tone.Frequency(rootMidi - 12, "midi").toNote(), "8n", time, 0.7);
+        synths.current.kick.triggerAttackRelease("C1", "8n", time, beat === 0 ? 0.55 : 0.32);
+      }
+      if (beat === 2 || beat === 6) {
+        synths.current.hat.triggerAttackRelease("16n", time, 0.18);
+      }
+    }, "8n").start(0);
     Tone.Transport.start();
     setPlaying(true);
   };
