@@ -19,13 +19,16 @@ const PRESETS = {
   }
 };
 const SEMITONES = { C:0, Db:1, D:2, Eb:3, E:4, F:5, Gb:6, G:7, Ab:8, A:9, Bb:10, B:11 };
+const ENHARMONIC = { "C#":"Db", "D#":"Eb", "E#":"F", "F#":"Gb", "G#":"Ab", "A#":"Bb", "B#":"C" };
 const parseChord = (symbol, shift) => {
   const match = symbol.match(/^([A-G](?:b|#)?)(.*)$/);
   if (!match) return { root: symbol, quality: "", bass: symbol };
-  const n = NOTE_NAMES[(SEMITONES[match[1]] + shift + 12) % 12];
+  const sourceRoot = ENHARMONIC[match[1]] || match[1];
+  const n = NOTE_NAMES[(SEMITONES[sourceRoot] + shift + 12) % 12];
   const parts = match[2].split("/");
   const quality = parts[0];
-  const bass = parts[1] ? NOTE_NAMES[(SEMITONES[parts[1]] + shift + 12) % 12] : n;
+  const sourceBass = parts[1] ? (ENHARMONIC[parts[1]] || parts[1]) : sourceRoot;
+  const bass = NOTE_NAMES[(SEMITONES[sourceBass] + shift + 12) % 12];
   return { root: n, quality, bass };
 };
 const DEGREE_NAMES = ["1", "b2", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7"];
@@ -60,6 +63,8 @@ export default function App() {
   const loop = useRef(null);
   const stepRef = useRef(0);
   const [soundReady, setSoundReady] = useState(false);
+  const starting = useRef(false);
+  const playToken = useRef(0);
 
   const song = PRESETS[preset];
   const shift = ((ROOTS[key] - ROOTS[preset === "spain" ? "B" : "E"]) + 12) % 12;
@@ -80,31 +85,57 @@ export default function App() {
 
   const ensureAudio = async () => {
     if (!synths.current) {
+      const compressor = new Tone.Compressor({ threshold: -18, ratio: 3, attack: 0.01, release: 0.15 });
+      const limiter = new Tone.Limiter(-3).toDestination();
+      compressor.connect(limiter);
       synths.current = {
-        keys: new Tone.PolySynth(Tone.Synth, { oscillator: { type: "triangle" }, envelope: { attack: 0.02, decay: 0.2, sustain: 0.35, release: 1 } }).toDestination(),
-        bass: new Tone.MonoSynth({ oscillator: { type: "sawtooth" }, filter: { Q: 1, type: "lowpass", rolloff: -24 }, envelope: { attack: 0.02, decay: 0.25, sustain: 0.25, release: 0.8 } }).toDestination(),
-        kick: new Tone.MembraneSynth({ pitchDecay: 0.04, octaves: 5, envelope: { attack: 0.001, decay: 0.25, sustain: 0 } }).toDestination(),
-        hat: new Tone.MetalSynth({ frequency: 250, envelope: { attack: 0.001, decay: 0.08, release: 0.01 }, harmonicity: 5.1, modulationIndex: 32, resonance: 4000, octaves: 1.5 }).toDestination()
+        keys: new Tone.PolySynth(Tone.Synth, { maxPolyphony: 8, oscillator: { type: "triangle" }, envelope: { attack: 0.04, decay: 0.25, sustain: 0.3, release: 0.35 } }).connect(compressor),
+        bass: new Tone.MonoSynth({ oscillator: { type: "sawtooth" }, filter: { Q: 1, type: "lowpass", rolloff: -24 }, envelope: { attack: 0.04, decay: 0.2, sustain: 0.2, release: 0.2 } }).connect(compressor),
+        kick: new Tone.MembraneSynth({ pitchDecay: 0.04, octaves: 5, envelope: { attack: 0.005, decay: 0.2, sustain: 0 } }).connect(compressor),
+        hat: new Tone.MetalSynth({ frequency: 250, envelope: { attack: 0.005, decay: 0.06, release: 0.01 }, harmonicity: 5.1, modulationIndex: 20, resonance: 3000, octaves: 1.2 }).connect(compressor),
+        compressor, limiter
       };
-      synths.current.hat.volume.value = -18;
+      synths.current.keys.volume.value = -8;
+      synths.current.bass.volume.value = -10;
+      synths.current.kick.volume.value = -9;
+      synths.current.hat.volume.value = -26;
     }
     await Tone.start();
     setSoundReady(true);
   };
 
   const stop = () => {
+    playToken.current += 1;
+    starting.current = false;
     Tone.Transport.stop();
     Tone.Transport.position = 0;
     Tone.Transport.cancel();
     loop.current?.dispose();
     loop.current = null;
+    if (synths.current) {
+      synths.current.keys.releaseAll();
+      synths.current.bass.triggerRelease();
+    }
     setPlaying(false);
     setActiveBar(-1);
   };
 
   const play = async () => {
-    await ensureAudio();
-    stop();
+    if (starting.current) return;
+    starting.current = true;
+    const token = ++playToken.current;
+    try {
+      await ensureAudio();
+      if (token !== playToken.current) return;
+    } catch (error) {
+      starting.current = false;
+      console.error("Audio initialization failed", error);
+      return;
+    }
+    Tone.Transport.stop();
+    Tone.Transport.cancel();
+    loop.current?.dispose();
+    loop.current = null;
     Tone.Transport.bpm.value = bpm;
     Tone.Transport.swing = preset === "lovely" ? 0.12 : 0;
     Tone.Transport.swingSubdivision = "8n";
@@ -118,7 +149,7 @@ export default function App() {
       const bassMidi = midi(item.bass, 2);
       if (beat === 0) {
         const chordMidi = chordIntervals(item.quality).map(interval => rootMidi + interval);
-        synths.current.keys.triggerAttackRelease(chordMidi.map(note => Tone.Frequency(note, "midi").toNote()), "2n", time, 0.48);
+        synths.current.keys.triggerAttackRelease(chordMidi.map(note => Tone.Frequency(note, "midi").toNote()), "1m", time, 0.38);
         setActiveBar(bar);
       }
       if (beat === 0 || beat === 4) {
@@ -131,6 +162,7 @@ export default function App() {
     }, "8n").start(0);
     Tone.Transport.start();
     setPlaying(true);
+    starting.current = false;
   };
 
   return <main className="app-shell">
