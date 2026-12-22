@@ -1,0 +1,146 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as Tone from "tone";
+
+const KEYS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+const ROOTS = { C:0, Db:1, D:2, Eb:3, E:4, F:5, Gb:6, G:7, Ab:8, A:9, Bb:10, B:11 };
+const NOTE_NAMES = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+const PRESETS = {
+  spain: {
+    title: "Spain", artist: "Chick Corea", style: "Latin Fusion",
+    note: "練習用リハーモナイズ。原曲の完全な採譜ではありません。",
+    chords: ["Dm9", "G13", "Cmaj9", "A7alt", "Dm9", "G13", "Em7", "A7alt"]
+  },
+  lovely: {
+    title: "Isn't She Lovely", artist: "Stevie Wonder", style: "Soul / Jazz Pop",
+    note: "練習用の簡略進行。原曲の完全な採譜ではありません。",
+    chords: ["Emaj7", "C#m7", "F#m7", "B13", "Emaj7", "C#m7", "F#m7", "B13"]
+  }
+};
+const SEMITONES = { C:0, Db:1, D:2, Eb:3, E:4, F:5, Gb:6, G:7, Ab:8, A:9, Bb:10, B:11 };
+const parseChord = (symbol, shift) => {
+  const match = symbol.match(/^([A-G](?:b|#)?)(.*)$/);
+  if (!match) return { root: symbol, quality: "" };
+  const n = NOTE_NAMES[(SEMITONES[match[1]] + shift + 12) % 12];
+  return { root: n, quality: match[2] };
+};
+const DEGREE_NAMES = ["1", "b2", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7"];
+const midi = (note, octave) => Tone.Frequency(note + octave).toMidi();
+
+export default function App() {
+  const [preset, setPreset] = useState("spain");
+  const [key, setKey] = useState("D");
+  const [bpm, setBpm] = useState(112);
+  const [showDegrees, setShowDegrees] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  const [activeBar, setActiveBar] = useState(-1);
+  const synths = useRef(null);
+  const loop = useRef(null);
+  const [soundReady, setSoundReady] = useState(false);
+
+  const song = PRESETS[preset];
+  const shift = ((ROOTS[key] - ROOTS[preset === "spain" ? "D" : "E"]) + 12) % 12;
+  const bars = useMemo(() => song.chords.map((chord, i) => {
+    const parsed = parseChord(chord, shift);
+    const degree = DEGREE_NAMES[(SEMITONES[parsed.root] - ROOTS[key] + 12) % 12];
+    return { original: chord, root: parsed.root, quality: parsed.quality, degree, index: i };
+  }), [song, shift, key]);
+
+  useEffect(() => {
+    return () => {
+      Tone.Transport.stop();
+      Tone.Transport.cancel();
+      loop.current?.dispose();
+      if (synths.current) Object.values(synths.current).forEach(s => s.dispose());
+    };
+  }, []);
+
+  const ensureAudio = async () => {
+    if (!synths.current) {
+      synths.current = {
+        keys: new Tone.PolySynth(Tone.Synth, { oscillator: { type: "triangle" }, envelope: { attack: 0.02, decay: 0.2, sustain: 0.35, release: 1 } }).toDestination(),
+        bass: new Tone.MonoSynth({ oscillator: { type: "sawtooth" }, filter: { Q: 1, type: "lowpass", rolloff: -24 }, envelope: { attack: 0.02, decay: 0.25, sustain: 0.25, release: 0.8 } }).toDestination(),
+        kick: new Tone.MembraneSynth({ pitchDecay: 0.04, octaves: 5, envelope: { attack: 0.001, decay: 0.25, sustain: 0 } }).toDestination(),
+        hat: new Tone.MetalSynth({ frequency: 250, envelope: { attack: 0.001, decay: 0.08, release: 0.01 }, harmonicity: 5.1, modulationIndex: 32, resonance: 4000, octaves: 1.5 }).toDestination()
+      };
+      synths.current.hat.volume.value = -18;
+    }
+    await Tone.start();
+    setSoundReady(true);
+  };
+
+  const stop = () => {
+    Tone.Transport.stop();
+    Tone.Transport.position = 0;
+    Tone.Transport.cancel();
+    loop.current?.dispose();
+    loop.current = null;
+    setPlaying(false);
+    setActiveBar(-1);
+  };
+
+  const play = async () => {
+    await ensureAudio();
+    stop();
+    Tone.Transport.bpm.value = bpm;
+    const beatSeconds = 60 / bpm;
+    const swing = preset === "lovely" ? 0.08 : 0;
+    loop.current = new Tone.Loop((time) => {
+      const bar = Math.floor(Tone.Transport.seconds / (beatSeconds * 4)) % bars.length;
+      const item = bars[bar];
+      const rootMidi = midi(item.root, 3);
+      const chordMidi = [0, 4, 7, 10].map(interval => rootMidi + interval);
+      synths.current.keys.triggerAttackRelease(chordMidi.map(Tone.Frequency), "2n", time, 0.48);
+      synths.current.bass.triggerAttackRelease(Tone.Frequency(rootMidi - 12, "midi").toNote(), "2n", time, 0.7);
+      synths.current.kick.triggerAttackRelease("C1", "8n", time, 0.55);
+      synths.current.hat.triggerAttackRelease("16n", time + beatSeconds * (0.5 + swing), 0.18);
+      setActiveBar(bar);
+    }, "1m").start(0);
+    Tone.Transport.start();
+    setPlaying(true);
+  };
+
+  return <main className="app-shell">
+    <div className="ambient ambient-one" /><div className="ambient ambient-two" />
+    <header className="topbar">
+      <div className="brand"><span className="brand-bow">୨୧</span><span>improvizer</span></div>
+      <div className="tagline">a little practice, a little magic</div>
+    </header>
+
+    <section className="hero">
+      <div className="eyebrow"><span>✦</span> YOUR PRIVATE JAM ROOM <span>✦</span></div>
+      <h1>Make room for <em>improvisation.</em></h1>
+      <p>コードを聴いて、度数を見て、自由に弾こう。</p>
+    </section>
+
+    <section className="control-panel panel">
+      <div className="control-heading"><span className="heart">♡</span><span>SESSION SETTINGS</span><span className="tiny-ornament">✧</span></div>
+      <div className="controls-grid">
+        <label className="control"><span>曲を選ぶ</span><select value={preset} onChange={e => { stop(); setPreset(e.target.value); }}><option value="spain">Spain · Chick Corea</option><option value="lovely">Isn't She Lovely · Stevie Wonder</option></select></label>
+        <label className="control"><span>KEY</span><select value={key} onChange={e => { stop(); setKey(e.target.value); }}>{KEYS.map(k => <option key={k}>{k}</option>)}</select></label>
+        <label className="control bpm-control"><span>TEMPO <b>{bpm} BPM</b></span><input type="range" min="60" max="200" value={bpm} onChange={e => setBpm(Number(e.target.value))}/><span className="range-labels"><small>60</small><small>200</small></span></label>
+        <label className="degree-toggle"><input type="checkbox" checked={showDegrees} onChange={e => setShowDegrees(e.target.checked)}/><span className="switch"/><span>度数を表示</span></label>
+      </div>
+      <div className="transport">
+        <button className="play-button" onClick={playing ? stop : play}>{playing ? "Ⅱ  STOP" : "▶  PLAY"}</button>
+        <span className="transport-note">{soundReady ? "音声エンジン準備完了" : "再生ボタンで音声を有効化"}</span>
+        <span className="transport-status">{playing ? "● PLAYING" : "○ READY"}</span>
+      </div>
+    </section>
+
+    <section className="song-heading">
+      <div><div className="eyebrow left">NOW PRACTICING</div><h2>{song.title}</h2><p>{song.artist} <span>·</span> {song.style}</p></div>
+      <div className="song-key"><small>KEY</small><strong>{key}</strong></div>
+    </section>
+    <div className="notice">ⓘ {song.note}</div>
+
+    <section className="chord-grid" aria-label="Chord progression">
+      {bars.map((bar) => <article className={`chord-card ${activeBar === bar.index ? "active" : ""}`} key={bar.index}>
+        <div className="bar-label">BAR {String(bar.index + 1).padStart(2,"0")} <span>✧</span></div>
+        <div className="chord-name">{bar.root}<small>{bar.quality}</small></div>
+        {showDegrees && <div className="degree">♢ {bar.degree}{bar.quality.includes("m") ? "m" : ""}</div>}
+        <div className="card-bottom"><span>♡</span><span>4 BEATS</span></div>
+      </article>)}
+    </section>
+    <footer><span>୨୧</span> improvizer <span className="footer-note">SWEETNESS IN EVERY NOTE</span></footer>
+  </main>;
+}
