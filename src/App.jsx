@@ -21,9 +21,12 @@ const PRESETS = {
 const SEMITONES = { C:0, Db:1, D:2, Eb:3, E:4, F:5, Gb:6, G:7, Ab:8, A:9, Bb:10, B:11 };
 const parseChord = (symbol, shift) => {
   const match = symbol.match(/^([A-G](?:b|#)?)(.*)$/);
-  if (!match) return { root: symbol, quality: "" };
+  if (!match) return { root: symbol, quality: "", bass: symbol };
   const n = NOTE_NAMES[(SEMITONES[match[1]] + shift + 12) % 12];
-  return { root: n, quality: match[2] };
+  const parts = match[2].split("/");
+  const quality = parts[0];
+  const bass = parts[1] ? NOTE_NAMES[(SEMITONES[parts[1]] + shift + 12) % 12] : n;
+  return { root: n, quality, bass };
 };
 const DEGREE_NAMES = ["1", "b2", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7"];
 const midi = (note, octave) => Tone.Frequency(note + octave).toMidi();
@@ -62,7 +65,7 @@ export default function App() {
   const bars = useMemo(() => song.chords.map((chord, i) => {
     const parsed = parseChord(chord, shift);
     const degree = DEGREE_NAMES[(SEMITONES[parsed.root] - ROOTS[key] + 12) % 12];
-    return { original: chord, root: parsed.root, quality: parsed.quality, degree, index: i };
+    return { original: chord, root: parsed.root, quality: parsed.quality, bass: parsed.bass, degree, index: i };
   }), [song, shift, key]);
 
   useEffect(() => {
@@ -111,13 +114,14 @@ export default function App() {
       const beat = step % 8;
       const item = bars[bar];
       const rootMidi = midi(item.root, 3);
+      const bassMidi = midi(item.bass, 2);
       if (beat === 0) {
         const chordMidi = chordIntervals(item.quality).map(interval => rootMidi + interval);
         synths.current.keys.triggerAttackRelease(chordMidi.map(note => Tone.Frequency(note, "midi").toNote()), "2n", time, 0.48);
         setActiveBar(bar);
       }
       if (beat === 0 || beat === 4) {
-        synths.current.bass.triggerAttackRelease(Tone.Frequency(rootMidi - 12, "midi").toNote(), "8n", time, 0.7);
+        synths.current.bass.triggerAttackRelease(Tone.Frequency(bassMidi, "midi").toNote(), "8n", time, 0.7);
         synths.current.kick.triggerAttackRelease("C1", "8n", time, beat === 0 ? 0.55 : 0.32);
       }
       if (beat === 2 || beat === 6) {
@@ -144,7 +148,7 @@ export default function App() {
     <section className="control-panel panel">
       <div className="control-heading"><span className="heart">♡</span><span>SESSION SETTINGS</span><span className="tiny-ornament">✧</span></div>
       <div className="controls-grid">
-        <label className="control"><span>曲を選ぶ</span><select value={preset} onChange={e => { stop(); setPreset(e.target.value); }}><option value="spain">Spain · Chick Corea</option><option value="lovely">Isn't She Lovely · Stevie Wonder</option></select></label>
+        <label className="control"><span>曲を選ぶ</span><select value={preset} onChange={e => { stop(); setPreset(e.target.value); setKey(e.target.value === "spain" ? "B" : "E"); }}><option value="spain">Spain · Chick Corea</option><option value="lovely">Isn't She Lovely · Stevie Wonder</option></select></label>
         <label className="control"><span>KEY</span><select value={key} onChange={e => { stop(); setKey(e.target.value); }}>{KEYS.map(k => <option key={k}>{k}</option>)}</select></label>
         <label className="control bpm-control"><span>TEMPO <b>{bpm} BPM</b></span><input type="range" min="60" max="200" value={bpm} onChange={e => setBpm(Number(e.target.value))}/><span className="range-labels"><small>60</small><small>200</small></span></label>
         <label className="degree-toggle"><input type="checkbox" checked={showDegrees} onChange={e => setShowDegrees(e.target.checked)}/><span className="switch"/><span>度数を表示</span></label>
