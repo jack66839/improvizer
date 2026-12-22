@@ -35,6 +35,7 @@ const parseChord = (symbol, shift, displayKey) => {
   return { root: n, quality, bass };
 };
 const DEGREE_NAMES = ["1", "b2", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7"];
+const pitchClass = (note) => SEMITONES[ENHARMONIC[note] || note];
 const midi = (note, octave) => Tone.Frequency(note + octave).toMidi();
 const chordIntervals = (quality) => {
   if (quality.includes("alt")) return [0, 4, 6, 10, 13];
@@ -73,7 +74,7 @@ export default function App() {
   const shift = ((ROOTS[key] - ROOTS[preset === "spain" ? "B" : "E"]) + 12) % 12;
   const bars = useMemo(() => song.chords.map((chord, i) => {
     const parsed = parseChord(chord, shift, key);
-    const degree = DEGREE_NAMES[(SEMITONES[parsed.root] - ROOTS[key] + 12) % 12];
+    const degree = DEGREE_NAMES[(pitchClass(parsed.root) - ROOTS[key] + 12) % 12];
     return { original: chord, root: parsed.root, quality: parsed.quality, bass: parsed.bass, degree, index: i };
   }), [song, shift, key]);
 
@@ -89,7 +90,7 @@ export default function App() {
   const ensureAudio = async () => {
     if (!synths.current) {
       const context = Tone.getContext();
-      context.lookAhead = 0.15;
+      context.lookAhead = 0.25;
       context.updateInterval = 0.05;
       const compressor = new Tone.Compressor({ threshold: -24, ratio: 4, attack: 0.02, release: 0.2 });
       const limiter = new Tone.Limiter(-6).toDestination();
@@ -157,7 +158,7 @@ export default function App() {
       if (beat === 0) {
         const chordMidi = chordIntervals(item.quality).map(interval => rootMidi + interval);
         synths.current.keys.triggerAttackRelease(chordMidi.map(note => Tone.Frequency(note, "midi").toNote()), "1m", time, 0.38);
-        setActiveBar(bar);
+        Tone.Draw.schedule(() => setActiveBar(bar), time);
       }
       if (beat === 0 || beat === 4) {
         synths.current.bass.triggerAttackRelease(Tone.Frequency(bassMidi, "midi").toNote(), "8n", time, 0.7);
