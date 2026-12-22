@@ -85,20 +85,24 @@ export default function App() {
 
   const ensureAudio = async () => {
     if (!synths.current) {
-      const compressor = new Tone.Compressor({ threshold: -18, ratio: 3, attack: 0.01, release: 0.15 });
-      const limiter = new Tone.Limiter(-3).toDestination();
+      const context = Tone.getContext();
+      context.lookAhead = 0.15;
+      context.updateInterval = 0.05;
+      const compressor = new Tone.Compressor({ threshold: -24, ratio: 4, attack: 0.02, release: 0.2 });
+      const limiter = new Tone.Limiter(-6).toDestination();
+      const hatFilter = new Tone.Filter(6500, "highpass").connect(compressor);
       compressor.connect(limiter);
       synths.current = {
-        keys: new Tone.PolySynth(Tone.Synth, { maxPolyphony: 8, oscillator: { type: "triangle" }, envelope: { attack: 0.04, decay: 0.25, sustain: 0.3, release: 0.35 } }).connect(compressor),
-        bass: new Tone.MonoSynth({ oscillator: { type: "sawtooth" }, filter: { Q: 1, type: "lowpass", rolloff: -24 }, envelope: { attack: 0.04, decay: 0.2, sustain: 0.2, release: 0.2 } }).connect(compressor),
-        kick: new Tone.MembraneSynth({ pitchDecay: 0.04, octaves: 5, envelope: { attack: 0.005, decay: 0.2, sustain: 0 } }).connect(compressor),
-        hat: new Tone.MetalSynth({ frequency: 250, envelope: { attack: 0.005, decay: 0.06, release: 0.01 }, harmonicity: 5.1, modulationIndex: 20, resonance: 3000, octaves: 1.2 }).connect(compressor),
-        compressor, limiter
+        keys: new Tone.PolySynth(Tone.Synth, { maxPolyphony: 6, oscillator: { type: "sine" }, envelope: { attack: 0.06, decay: 0.2, sustain: 0.22, release: 0.3 } }).connect(compressor),
+        bass: new Tone.MonoSynth({ oscillator: { type: "triangle" }, filter: { Q: 0.7, type: "lowpass", rolloff: -12 }, envelope: { attack: 0.06, decay: 0.18, sustain: 0.18, release: 0.18 } }).connect(compressor),
+        kick: new Tone.MembraneSynth({ pitchDecay: 0.04, octaves: 3, envelope: { attack: 0.01, decay: 0.16, sustain: 0 } }).connect(compressor),
+        hat: new Tone.NoiseSynth({ noise: { type: "white" }, envelope: { attack: 0.002, decay: 0.025, sustain: 0, release: 0.01 } }).connect(hatFilter),
+        compressor, limiter, hatFilter
       };
-      synths.current.keys.volume.value = -8;
-      synths.current.bass.volume.value = -10;
-      synths.current.kick.volume.value = -9;
-      synths.current.hat.volume.value = -26;
+      synths.current.keys.volume.value = -14;
+      synths.current.bass.volume.value = -16;
+      synths.current.kick.volume.value = -15;
+      synths.current.hat.volume.value = -32;
     }
     await Tone.start();
     setSoundReady(true);
