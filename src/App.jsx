@@ -3,7 +3,10 @@ import * as Tone from "tone";
 
 const KEYS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
 const ROOTS = { C:0, Db:1, D:2, Eb:3, E:4, F:5, Gb:6, G:7, Ab:8, A:9, Bb:10, B:11 };
-const NOTE_NAMES = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+const FLAT_NAMES = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+const SHARP_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const preferSharps = (key) => ["G","D","A","E","B","F#","C#"].includes(key);
+const noteNameFor = (pitch, key) => (preferSharps(key) ? SHARP_NAMES : FLAT_NAMES)[((pitch % 12) + 12) % 12];
 const PRESETS = {
   spain: {
     title: "Spain", artist: "Chick Corea", style: "Latin Fusion",
@@ -20,15 +23,15 @@ const PRESETS = {
 };
 const SEMITONES = { C:0, Db:1, D:2, Eb:3, E:4, F:5, Gb:6, G:7, Ab:8, A:9, Bb:10, B:11 };
 const ENHARMONIC = { "C#":"Db", "D#":"Eb", "E#":"F", "F#":"Gb", "G#":"Ab", "A#":"Bb", "B#":"C" };
-const parseChord = (symbol, shift) => {
+const parseChord = (symbol, shift, displayKey) => {
   const match = symbol.match(/^([A-G](?:b|#)?)(.*)$/);
   if (!match) return { root: symbol, quality: "", bass: symbol };
   const sourceRoot = ENHARMONIC[match[1]] || match[1];
-  const n = NOTE_NAMES[(SEMITONES[sourceRoot] + shift + 12) % 12];
+  const n = noteNameFor(SEMITONES[sourceRoot] + shift, displayKey);
   const parts = match[2].split("/");
   const quality = parts[0];
   const sourceBass = parts[1] ? (ENHARMONIC[parts[1]] || parts[1]) : sourceRoot;
-  const bass = NOTE_NAMES[(SEMITONES[sourceBass] + shift + 12) % 12];
+  const bass = noteNameFor(SEMITONES[sourceBass] + shift, displayKey);
   return { root: n, quality, bass };
 };
 const DEGREE_NAMES = ["1", "b2", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7"];
@@ -69,7 +72,7 @@ export default function App() {
   const song = PRESETS[preset];
   const shift = ((ROOTS[key] - ROOTS[preset === "spain" ? "B" : "E"]) + 12) % 12;
   const bars = useMemo(() => song.chords.map((chord, i) => {
-    const parsed = parseChord(chord, shift);
+    const parsed = parseChord(chord, shift, key);
     const degree = DEGREE_NAMES[(SEMITONES[parsed.root] - ROOTS[key] + 12) % 12];
     return { original: chord, root: parsed.root, quality: parsed.quality, bass: parsed.bass, degree, index: i };
   }), [song, shift, key]);
