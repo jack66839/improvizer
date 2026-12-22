@@ -149,7 +149,7 @@ export default function App() {
       <div className="control-heading"><span className="heart">♡</span><span>SESSION SETTINGS</span><span className="tiny-ornament">✧</span></div>
       <div className="controls-grid">
         <label className="control"><span>曲を選ぶ</span><select value={preset} onChange={e => { stop(); setPreset(e.target.value); setKey(e.target.value === "spain" ? "B" : "E"); }}><option value="spain">Spain · Chick Corea</option><option value="lovely">Isn't She Lovely · Stevie Wonder</option></select></label>
-        <label className="control"><span>KEY</span><select value={key} onChange={e => { stop(); setKey(e.target.value); }}>{KEYS.map(k => <option key={k}>{k}</option>)}</select></label>
+        <label className="control"><span>KEY / TONIC</span><select value={key} onChange={e => { stop(); setKey(e.target.value); }}>{KEYS.map(k => <option key={k}>{k}</option>)}</select></label>
         <label className="control bpm-control"><span>TEMPO <b>{bpm} BPM</b></span><input type="range" min="60" max="200" value={bpm} onChange={e => setBpm(Number(e.target.value))}/><span className="range-labels"><small>60</small><small>200</small></span></label>
         <label className="degree-toggle"><input type="checkbox" checked={showDegrees} onChange={e => setShowDegrees(e.target.checked)}/><span className="switch"/><span>度数を表示</span></label>
       </div>
@@ -162,14 +162,14 @@ export default function App() {
 
     <section className="song-heading">
       <div><div className="eyebrow left">NOW PRACTICING</div><h2>{song.title}</h2><p>{song.artist} <span>·</span> {song.style}</p></div>
-      <div className="song-key"><small>KEY</small><strong>{key}</strong></div>
+      <div className="song-key"><small>TONIC</small><strong>{key}</strong><small>{preset === "spain" ? "minor" : "major"}</small></div>
     </section>
     <div className="notice">ⓘ {song.section} — {song.note}</div>
 
     <section className="chord-grid" aria-label="Chord progression">
       {bars.map((bar) => <article className={`chord-card ${activeBar === bar.index ? "active" : ""}`} key={bar.index}>
         <div className="bar-label">BAR {String(bar.index + 1).padStart(2,"0")} <span>✧</span></div>
-        <div className="chord-name">{bar.root}<small>{bar.quality}</small></div>
+        <div className="chord-name">{bar.root}<small>{bar.quality}{bar.bass !== bar.root ? `/${bar.bass}` : ""}</small></div>
         {showDegrees && <div className="degree">♢ {bar.degree}{bar.quality.startsWith("m") && !bar.quality.startsWith("maj") ? "m" : ""}</div>}
         <div className="card-bottom"><span>♡</span><span>4 BEATS</span></div>
       </article>)}
