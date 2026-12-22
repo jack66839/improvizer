@@ -7,9 +7,9 @@ const NOTE_NAMES = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
 const PRESETS = {
   spain: {
     title: "Spain", artist: "Chick Corea", style: "Latin Fusion",
-    section: "A form · 24 bars · common concert changes",
-    note: "一般的な24小節のAフォーム進行。演奏・譜面の版によって差があります。冒頭テーマの採譜ではありません。",
-    chords: ["Gmaj7#11", "Gmaj7#11", "Gmaj7#11", "Gmaj7#11", "F#7b13", "F#7b13", "F#7b13", "F#7b13", "Em7", "Em7", "A7", "A7", "Dmaj7", "Dmaj7", "Gmaj7#11", "Gmaj7#11", "C#7alt", "C#7alt", "F#7b13", "F#7b13", "Bm7", "Bm7", "B7", "B7"]
+    section: "Solo section · 12-bar cycle",
+    note: "ソロセクションの12小節進行。Gmaj7から始まり、最後のB7から先頭のGmaj7へ戻ってループします。譜面・演奏によってテンション表記には差があります。",
+    chords: ["Gmaj7", "Gmaj7", "F#7", "F#7", "Em9", "A7b9", "Dmaj7", "Gmaj7", "C#7#9", "F#7", "Bm7", "B7"]
   },
   lovely: {
     title: "Isn't She Lovely", artist: "Stevie Wonder", style: "Soul / Jazz Pop",
@@ -42,6 +42,7 @@ const chordIntervals = (quality) => {
     if (quality.includes("9")) intervals.push(14);
     if (quality.includes("13") && !quality.includes("b13")) intervals.push(21);
     if (quality.includes("b9")) intervals.push(13);
+    if (quality.includes("#9")) intervals.push(15);
     return [...new Set(intervals)];
   }
   if (quality.includes("sus")) return [0, 5, 7, 10];
