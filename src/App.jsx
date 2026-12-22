@@ -96,7 +96,7 @@ export default function App() {
       const limiter = new Tone.Limiter(-6).toDestination();
       compressor.connect(limiter);
       synths.current = {
-        keys: new Tone.PolySynth(Tone.Synth, { maxPolyphony: 6, oscillator: { type: "sine" }, envelope: { attack: 0.06, decay: 0.2, sustain: 0.22, release: 0.3 } }).connect(compressor),
+        keys: new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: 0.08, decay: 0.2, sustain: 0.2, release: 0.3 } }).connect(compressor),
         compressor, limiter
       };
       synths.current.keys.volume.value = -14;
@@ -147,8 +147,7 @@ export default function App() {
       const item = bars[bar];
       const rootMidi = midi(item.root, 3);
       if (beat === 0) {
-        const chordMidi = chordIntervals(item.quality).map(interval => rootMidi + interval);
-        synths.current.keys.triggerAttackRelease(chordMidi.map(note => Tone.Frequency(note, "midi").toNote()), "1m", time, 0.38);
+        synths.current.keys.triggerAttackRelease(Tone.Frequency(rootMidi, "midi").toNote(), "1m", time, 0.38);
         Tone.Draw.schedule(() => setActiveBar(bar), time);
       }
     }, "8n").start(0);
@@ -180,7 +179,7 @@ export default function App() {
       </div>
       <div className="transport">
         <button className="play-button" onClick={playing ? stop : play}>{playing ? "Ⅱ  STOP" : "▶  PLAY"}</button>
-        <span className="transport-note">{soundReady ? "音声エンジン準備完了" : "再生ボタンで音声を有効化"} · コード音のみ検証版</span>
+        <span className="transport-note">{soundReady ? "音声エンジン準備完了" : "再生ボタンで音声を有効化"} · 単音・単一Synth検証版</span>
         <span className="transport-status">{playing ? "● PLAYING" : "○ READY"}</span>
       </div>
     </section>
