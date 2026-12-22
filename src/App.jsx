@@ -89,7 +89,7 @@ export default function App() {
       const item = bars[bar];
       const rootMidi = midi(item.root, 3);
       const chordMidi = [0, 4, 7, 10].map(interval => rootMidi + interval);
-      synths.current.keys.triggerAttackRelease(chordMidi.map(Tone.Frequency), "2n", time, 0.48);
+      synths.current.keys.triggerAttackRelease(chordMidi.map(note => Tone.Frequency(note, "midi").toNote()), "2n", time, 0.48);
       synths.current.bass.triggerAttackRelease(Tone.Frequency(rootMidi - 12, "midi").toNote(), "2n", time, 0.7);
       synths.current.kick.triggerAttackRelease("C1", "8n", time, 0.55);
       synths.current.hat.triggerAttackRelease("16n", time + beatSeconds * (0.5 + swing), 0.18);
